@@ -1,3 +1,5 @@
+const API_URL = "https://pestuu-shop-api.onrender.com";
+
 const products = [
     { name: "Аватарка Premium", price: 99 },
     { name: "Логотип Premium", price: 249 },
@@ -10,15 +12,17 @@ const products = [
 let cart = [];
 let currentLanguage = "ua";
 
+function getTelegramApp() {
+    return window.Telegram?.WebApp;
+}
+
 function addToCart(index) {
-    cart.push(products[index]);
+    cart.push(index);
     updateCart();
 
-    const message = currentLanguage === "ua"
+    alert(currentLanguage === "ua"
         ? "Додано до кошика 💜"
-        : "Added to cart 💜";
-
-    alert(message);
+        : "Added to cart 💜");
 }
 
 function removeFromCart(index) {
@@ -29,35 +33,40 @@ function removeFromCart(index) {
 function updateCart() {
     document.getElementById("cartCount").textContent = cart.length;
 
-    const cartItems = document.getElementById("cartItems");
-    const cartTotal = document.getElementById("cartTotal");
-
-    cartItems.innerHTML = "";
+    const container = document.getElementById("cartItems");
+    container.innerHTML = "";
 
     if (cart.length === 0) {
-        cartItems.innerHTML = currentLanguage === "ua"
-            ? "<p>Твій кошик поки порожній.</p>"
-            : "<p>Your cart is empty.</p>";
+        container.textContent = currentLanguage === "ua"
+            ? "Твій кошик поки порожній."
+            : "Your cart is empty.";
     }
 
-    cart.forEach((product, index) => {
+    cart.forEach((productIndex, index) => {
+        const product = products[productIndex];
+
         const item = document.createElement("div");
         item.className = "cart-item";
 
         const name = document.createElement("span");
-        name.textContent = product.name + " · " + product.price + " грн";
+        name.textContent = `${product.name} · ${product.price} грн`;
 
-        const removeButton = document.createElement("button");
-        removeButton.textContent = currentLanguage === "ua" ? "Видалити" : "Remove";
-        removeButton.onclick = () => removeFromCart(index);
+        const remove = document.createElement("button");
+        remove.textContent = currentLanguage === "ua"
+            ? "Видалити"
+            : "Remove";
 
-        item.appendChild(name);
-        item.appendChild(removeButton);
-        cartItems.appendChild(item);
+        remove.onclick = () => removeFromCart(index);
+
+        item.append(name, remove);
+        container.appendChild(item);
     });
 
-    const total = cart.reduce((sum, product) => sum + product.price, 0);
-    cartTotal.textContent = total + " грн";
+    const total = cart.reduce(
+        (sum, index) => sum + products[index].price, 0
+    );
+
+    document.getElementById("cartTotal").textContent = total + " грн";
 }
 
 function openCart() {
@@ -69,27 +78,57 @@ function closeCart() {
     document.getElementById("cartModal").classList.remove("active");
 }
 
-function checkout() {
+async function checkout() {
     if (cart.length === 0) {
-        alert(currentLanguage === "ua"
-            ? "Спочатку додай товари до кошика."
-            : "Add products to your cart first.");
+        alert("Кошик порожній!");
         return;
     }
 
-    const total = cart.reduce((sum, product) => sum + product.price, 0);
+    const telegram = getTelegramApp();
 
-    const productList = cart
-        .map(product => product.name + " - " + product.price + " грн")
-        .join("\n");
+    if (!telegram || !telegram.initData) {
+        alert("Відкрий магазин через Telegram-бота.");
+        return;
+    }
 
-    const message = currentLanguage === "ua"
-        ? "Вітаю! Хочу замовити:\n" + productList + "\nРазом: " + total + " грн"
-        : "Hello! I would like to order:\n" + productList + "\nTotal: " + total + " UAH";
+    const button = document.querySelector(".checkout-btn");
+    button.disabled = true;
+    button.textContent = "Надсилаємо...";
 
-    const telegramLink = "https://t.me/pestuu_bot?text=" + encodeURIComponent(message);
+    try {
+        const response = await fetch(API_URL + "/order", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                items: cart.map(index => ({
+                    product_id: index
+                })),
+                init_data: telegram.initData
+            })
+        });
 
-    window.open(telegramLink, "_blank");
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Помилка замовлення");
+        }
+
+        alert("Замовлення успішно надіслано! 💜");
+
+        cart = [];
+        updateCart();
+        closeCart();
+
+    } catch (error) {
+        alert("Не вдалося оформити замовлення: " + error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = currentLanguage === "ua"
+            ? "Оформити заявку"
+            : "Send order request";
+    }
 }
 
 function switchLanguage() {
@@ -98,11 +137,7 @@ function switchLanguage() {
     document.documentElement.lang = currentLanguage;
 
     document.querySelectorAll("[data-ua]").forEach(element => {
-        const translation = element.getAttribute("data-" + currentLanguage);
-
-        if (translation) {
-            element.innerHTML = translation;
-        }
+        element.innerHTML = element.getAttribute("data-" + currentLanguage);
     });
 
     document.getElementById("languageBtn").textContent =
@@ -111,12 +146,21 @@ function switchLanguage() {
     updateCart();
 }
 
-document.getElementById("languageBtn").addEventListener("click", switchLanguage);
+document.getElementById("languageBtn")
+    .addEventListener("click", switchLanguage);
 
-document.getElementById("cartModal").addEventListener("click", function(event) {
-    if (event.target === this) {
-        closeCart();
-    }
-});
+document.getElementById("cartModal")
+    .addEventListener("click", event => {
+        if (event.target.id === "cartModal") {
+            closeCart();
+        }
+    });
+
+const telegram = getTelegramApp();
+
+if (telegram) {
+    telegram.ready();
+    telegram.expand();
+}
 
 updateCart();
