@@ -1,105 +1,270 @@
-<!-- PESTUU SHOP -->
 <!DOCTYPE html>
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#090711">
+    <meta name="theme-color" content="#090710">
     <title>PESTUU SHOP</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-    <header class="header">
-        <div class="logo">
-            <span class="logo-icon">P</span>
-            <span>PESTUU <b>SHOP</b></span>
-        </div>
-        <button class="language" onclick="toggleLanguage()">UA / EN</button>
-    </header>
+<header class="header">
+    <a href="#" class="logo">
+        <span class="logo-icon">P</span>
+        <span>PESTUU <b>SHOP</b></span>
+    </a>
 
-    <main>
-        <section class="hero">
-            <div class="badge">✦ DIGITAL STORE</div>
+    <div class="header-actions">
+        <button class="language-btn" id="languageBtn">UA / EN</button>
+        <button class="cart-btn" onclick="openCart()">
+            🛒 <span id="cartCount">0</span>
+        </button>
+    </div>
+</header>
 
-            <h1>
-                Твій стиль.<br>
-                Твоя <span>унікальність.</span>
-            </h1>
+<main>
+    <section class="hero">
+        <div class="hero-glow"></div>
+        <span class="eyebrow" data-ua="ТВІЙ DIGITAL SPACE" data-en="YOUR DIGITAL SPACE">
+            ТВІЙ DIGITAL SPACE
+        </span>
 
-            <p>
-                Дизайн та цифрові подарунки,
-                створені спеціально для тебе.
+        <h1 data-ua="Створи свій<br><span>унікальний стиль</span>"
+            data-en="Create your<br><span>unique style</span>">
+            Створи свій<br><span>унікальний стиль</span>
+        </h1>
+
+        <p data-ua="Дизайн та цифрові подарунки, створені з увагою до деталей."
+           data-en="Design and digital gifts, created with attention to detail.">
+            Дизайн та цифрові подарунки, створені з увагою до деталей.
+        </p>
+
+        <a href="#catalog" class="main-btn" data-ua="Переглянути каталог →" data-en="Explore catalog →">
+            Переглянути каталог →
+        </a>
+
+        <div class="hero-label">PREMIUM DIGITAL STORE</div>
+    </section>
+
+    <section class="catalog section" id="catalog">
+        <div class="section-heading">
+            <span>PESTUU COLLECTION</span>
+            <h2 data-ua="Наш каталог" data-en="Our collection">Наш каталог</h2>
+            <p data-ua="Обери те, що підкреслить твою індивідуальність."
+               data-en="Choose something that highlights your individuality.">
+                Обери те, що підкреслить твою індивідуальність.
             </p>
+        </div>
 
-            <a href="#catalog" class="main-button">
-                Відкрити магазин →
+        <div class="category-grid">
+            <a href="#design" class="category-card">
+                <span>🎨</span>
+                <div>
+                    <h3>DESIGN</h3>
+                    <p data-ua="Візуальний стиль для тебе та твого бренду"
+                       data-en="Visual style for you and your brand">
+                        Візуальний стиль для тебе та твого бренду
+                    </p>
+                </div>
+                <b>↗</b>
             </a>
 
-            <div class="hero-decoration">P</div>
-        </section>
-
-        <section class="catalog" id="catalog">
-            <div class="section-heading">
-                <span>НАШ АСОРТИМЕНТ</span>
-                <h2>Обирай своє ✨</h2>
-            </div>
-
-            <div class="category-grid">
-
-                <div class="category-card" onclick="showCategory('design')">
-                    <div class="category-icon">🎨</div>
-                    <h3>DESIGN</h3>
-                    <p>Аватарки, логотипи, банери та індивідуальний дизайн.</p>
-                    <span class="card-link">Переглянути →</span>
-                </div>
-
-                <div class="category-card" onclick="showCategory('gifts')">
-                    <div class="category-icon">🎁</div>
+            <a href="#gifts" class="category-card">
+                <span>🎁</span>
+                <div>
                     <h3>DIGITAL GIFTS</h3>
-                    <p>Листівки, постери, заставки та особливі подарунки.</p>
-                    <span class="card-link">Переглянути →</span>
+                    <p data-ua="Особливі цифрові подарунки"
+                       data-en="Special digital gifts">
+                        Особливі цифрові подарунки
+                    </p>
                 </div>
+                <b>↗</b>
+            </a>
+        </div>
+    </section>
 
-            </div>
-        </section>
+    <section class="products section" id="design">
+        <div class="section-heading">
+            <span>01 / DESIGN</span>
+            <h2 data-ua="Дизайн" data-en="Design">Дизайн</h2>
+        </div>
 
-        <section class="advantages">
-            <h2>Чому PESTUU SHOP?</h2>
+        <div class="products-grid">
+            <article class="product-card">
+                <div class="product-image">🎨</div>
+                <span class="product-tag">DESIGN</span>
+                <h3 data-ua="Аватарка Premium" data-en="Premium Avatar">Аватарка Premium</h3>
+                <p data-ua="Унікальна аватарка у твоєму стилі."
+                   data-en="A unique avatar in your style.">
+                    Унікальна аватарка у твоєму стилі.
+                </p>
+                <div class="product-bottom">
+                    <strong>99 грн</strong>
+                    <button onclick="addToCart(0)" data-ua="У кошик +" data-en="Add to cart +">У кошик +</button>
+                </div>
+            </article>
 
+            <article class="product-card">
+                <div class="product-image">💎</div>
+                <span class="product-tag">DESIGN</span>
+                <h3 data-ua="Логотип Premium" data-en="Premium Logo">Логотип Premium</h3>
+                <p data-ua="Стильний логотип для твого бренду."
+                   data-en="A stylish logo for your brand.">
+                    Стильний логотип для твого бренду.
+                </p>
+                <div class="product-bottom">
+                    <strong>249 грн</strong>
+                    <button onclick="addToCart(1)" data-ua="У кошик +" data-en="Add to cart +">У кошик +</button>
+                </div>
+            </article>
+
+            <article class="product-card">
+                <div class="product-image">🖼️</div>
+                <span class="product-tag">DESIGN</span>
+                <h3 data-ua="Telegram-банер" data-en="Telegram Banner">Telegram-банер</h3>
+                <p data-ua="Оформлення твого Telegram-каналу."
+                   data-en="Design for your Telegram channel.">
+                    Оформлення твого Telegram-каналу.
+                </p>
+                <div class="product-bottom">
+                    <strong>149 грн</strong>
+                    <button onclick="addToCart(2)" data-ua="У кошик +" data-en="Add to cart +">У кошик +</button>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section class="products section" id="gifts">
+        <div class="section-heading">
+            <span>02 / DIGITAL GIFTS</span>
+            <h2 data-ua="Цифрові подарунки" data-en="Digital Gifts">Цифрові подарунки</h2>
+        </div>
+
+        <div class="products-grid">
+            <article class="product-card">
+                <div class="product-image">💌</div>
+                <span class="product-tag">DIGITAL GIFT</span>
+                <h3 data-ua="Іменна листівка" data-en="Personal Card">Іменна листівка</h3>
+                <p data-ua="Особливе привітання з твоїм ім'ям."
+                   data-en="A special greeting with your name.">
+                    Особливе привітання з твоїм ім'ям.
+                </p>
+                <div class="product-bottom">
+                    <strong>79 грн</strong>
+                    <button onclick="addToCart(3)" data-ua="У кошик +" data-en="Add to cart +">У кошик +</button>
+                </div>
+            </article>
+
+            <article class="product-card">
+                <div class="product-image">🌌</div>
+                <span class="product-tag">DIGITAL GIFT</span>
+                <h3 data-ua="Ексклюзивний постер" data-en="Exclusive Poster">Ексклюзивний постер</h3>
+                <p data-ua="Цифровий постер у преміальному стилі."
+                   data-en="A digital poster in premium style.">
+                    Цифровий постер у преміальному стилі.
+                </p>
+                <div class="product-bottom">
+                    <strong>129 грн</strong>
+                    <button onclick="addToCart(4)" data-ua="У кошик +" data-en="Add to cart +">У кошик +</button>
+                </div>
+            </article>
+
+            <article class="product-card">
+                <div class="product-image">✨</div>
+                <span class="product-tag">DIGITAL GIFT</span>
+                <h3 data-ua="Персональна заставка" data-en="Personal Wallpaper">Персональна заставка</h3>
+                <p data-ua="Унікальна заставка для твого телефона."
+                   data-en="A unique wallpaper for your phone.">
+                    Унікальна заставка для твого телефона.
+                </p>
+                <div class="product-bottom">
+                    <strong>99 грн</strong>
+                    <button onclick="addToCart(5)" data-ua="У кошик +" data-en="Add to cart +">У кошик +</button>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section class="advantages section">
+        <div class="section-heading">
+            <span>WHY PESTUU?</span>
+            <h2 data-ua="Чому обирають нас?" data-en="Why choose us?">Чому обирають нас?</h2>
+        </div>
+
+        <div class="advantages-grid">
             <div class="advantage">
-                <span>💎</span>
-                <p>Унікальний цифровий стиль</p>
+                <span>💜</span>
+                <h3 data-ua="Унікальність" data-en="Uniqueness">Унікальність</h3>
+                <p data-ua="Індивідуальний підхід до кожного замовлення."
+                   data-en="An individual approach to every order.">
+                    Індивідуальний підхід до кожного замовлення.
+                </p>
             </div>
 
             <div class="advantage">
                 <span>⚡</span>
-                <p>Зручне оформлення замовлень</p>
+                <h3 data-ua="Зручність" data-en="Convenience">Зручність</h3>
+                <p data-ua="Цифрові товари без фізичної доставки."
+                   data-en="Digital products without physical delivery.">
+                    Цифрові товари без фізичної доставки.
+                </p>
             </div>
 
             <div class="advantage">
-                <span>💜</span>
-                <p>Індивідуальний підхід</p>
+                <span>✦</span>
+                <h3 data-ua="Якість" data-en="Quality">Якість</h3>
+                <p data-ua="Увага до деталей та сучасний стиль."
+                   data-en="Attention to detail and modern style.">
+                    Увага до деталей та сучасний стиль.
+                </p>
             </div>
-        </section>
-
-        <section class="support">
-            <h2>Є питання?</h2>
-            <p>Ми допоможемо тобі з вибором.</p>
-            <a href="https://t.me/pestuu_bot" class="support-button">
-                Написати нам
-            </a>
-        </section>
-    </main>
-
-    <footer>
-        <div class="logo">
-            <span class="logo-icon">P</span>
-            PESTUU SHOP
         </div>
-        <p>© 2026 PESTUU SHOP. All rights reserved.</p>
-    </footer>
+    </section>
 
-    <script src="script.js"></script>
+    <section class="support-section">
+        <span>NEED HELP?</span>
+        <h2 data-ua="Маєш запитання?" data-en="Have a question?">Маєш запитання?</h2>
+        <p data-ua="Напиши нам у Telegram. Допоможемо з вибором."
+           data-en="Message us on Telegram. We'll help you choose.">
+            Напиши нам у Telegram. Допоможемо з вибором.
+        </p>
+        <a href="https://t.me/pestuu_bot" class="main-btn" target="_blank">
+            Telegram Support ↗
+        </a>
+    </section>
+</main>
+
+<footer class="footer">
+    <a href="#" class="logo">
+        <span class="logo-icon">P</span>
+        <span>PESTUU <b>SHOP</b></span>
+    </a>
+    <p>© 2026 PESTUU SHOP. All rights reserved.</p>
+    <span class="footer-note">DESIGNED FOR YOUR STYLE 💜</span>
+</footer>
+
+<div class="modal" id="cartModal">
+    <div class="modal-box">
+        <button class="close-btn" onclick="closeCart()">✕</button>
+        <span class="eyebrow">YOUR CART</span>
+        <h2 data-ua="Твій кошик" data-en="Your Cart">Твій кошик</h2>
+        <div id="cartItems"></div>
+        <div class="cart-total">
+            <span data-ua="Разом:" data-en="Total:">Разом:</span>
+            <strong id="cartTotal">0 грн</strong>
+        </div>
+        <button class="main-btn checkout-btn" onclick="checkout()"
+                data-ua="Оформити заявку" data-en="Send order request">
+            Оформити заявку
+        </button>
+        <p class="modal-note" data-ua="Після натискання відкриється Telegram для зв'язку з магазином."
+           data-en="Telegram will open so you can contact the store.">
+            Після натискання відкриється Telegram для зв'язку з магазином.
+        </p>
+    </div>
+</div>
+
+<script src="script.js"></script>
 </body>
 </html>
