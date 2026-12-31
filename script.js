@@ -1,67 +1,122 @@
-// PESTUU SHOP
+const products = [
+    { name: "Аватарка Premium", price: 99 },
+    { name: "Логотип Premium", price: 249 },
+    { name: "Telegram-банер", price: 149 },
+    { name: "Іменна листівка", price: 79 },
+    { name: "Ексклюзивний постер", price: 129 },
+    { name: "Персональна заставка", price: 99 }
+];
 
+let cart = [];
 let currentLanguage = "ua";
 
-const translations = {
-    ua: {
-        badge: "✦ DIGITAL STORE",
-        title: "Твій стиль.<br>Твоя <span>унікальність.</span>",
-        description: "Дизайн та цифрові подарунки, створені спеціально для тебе.",
-        button: "Відкрити магазин →",
-        assortment: "НАШ АСОРТИМЕНТ",
-        choose: "Обирай своє ✨",
-        design: "Аватарки, логотипи, банери та індивідуальний дизайн.",
-        gifts: "Листівки, постери, заставки та особливі подарунки."
-    },
-    en: {
-        badge: "✦ DIGITAL STORE",
-        title: "Your style.<br>Your <span>uniqueness.</span>",
-        description: "Design and digital gifts created especially for you.",
-        button: "Open shop →",
-        assortment: "OUR COLLECTION",
-        choose: "Choose yours ✨",
-        design: "Avatars, logos, banners and custom designs.",
-        gifts: "Cards, posters, wallpapers and special gifts."
-    }
-};
+function addToCart(index) {
+    cart.push(products[index]);
+    updateCart();
 
-function toggleLanguage() {
+    const message = currentLanguage === "ua"
+        ? "Додано до кошика 💜"
+        : "Added to cart 💜";
+
+    alert(message);
+}
+
+function removeFromCart(index) {
+    cart.splice(index, 1);
+    updateCart();
+}
+
+function updateCart() {
+    document.getElementById("cartCount").textContent = cart.length;
+
+    const cartItems = document.getElementById("cartItems");
+    const cartTotal = document.getElementById("cartTotal");
+
+    cartItems.innerHTML = "";
+
+    if (cart.length === 0) {
+        cartItems.innerHTML = currentLanguage === "ua"
+            ? "<p>Твій кошик поки порожній.</p>"
+            : "<p>Your cart is empty.</p>";
+    }
+
+    cart.forEach((product, index) => {
+        const item = document.createElement("div");
+        item.className = "cart-item";
+
+        const name = document.createElement("span");
+        name.textContent = product.name + " · " + product.price + " грн";
+
+        const removeButton = document.createElement("button");
+        removeButton.textContent = currentLanguage === "ua" ? "Видалити" : "Remove";
+        removeButton.onclick = () => removeFromCart(index);
+
+        item.appendChild(name);
+        item.appendChild(removeButton);
+        cartItems.appendChild(item);
+    });
+
+    const total = cart.reduce((sum, product) => sum + product.price, 0);
+    cartTotal.textContent = total + " грн";
+}
+
+function openCart() {
+    updateCart();
+    document.getElementById("cartModal").classList.add("active");
+}
+
+function closeCart() {
+    document.getElementById("cartModal").classList.remove("active");
+}
+
+function checkout() {
+    if (cart.length === 0) {
+        alert(currentLanguage === "ua"
+            ? "Спочатку додай товари до кошика."
+            : "Add products to your cart first.");
+        return;
+    }
+
+    const total = cart.reduce((sum, product) => sum + product.price, 0);
+
+    const productList = cart
+        .map(product => product.name + " - " + product.price + " грн")
+        .join("\n");
+
+    const message = currentLanguage === "ua"
+        ? "Вітаю! Хочу замовити:\n" + productList + "\nРазом: " + total + " грн"
+        : "Hello! I would like to order:\n" + productList + "\nTotal: " + total + " UAH";
+
+    const telegramLink = "https://t.me/pestuu_bot?text=" + encodeURIComponent(message);
+
+    window.open(telegramLink, "_blank");
+}
+
+function switchLanguage() {
     currentLanguage = currentLanguage === "ua" ? "en" : "ua";
 
-    const t = translations[currentLanguage];
+    document.documentElement.lang = currentLanguage;
 
-    document.querySelector(".badge").innerHTML = t.badge;
-    document.querySelector(".hero h1").innerHTML = t.title;
-    document.querySelector(".hero p").textContent = t.description;
-    document.querySelector(".main-button").textContent = t.button;
-    document.querySelector(".section-heading > span").textContent = t.assortment;
-    document.querySelector(".section-heading h2").textContent = t.choose;
+    document.querySelectorAll("[data-ua]").forEach(element => {
+        const translation = element.getAttribute("data-" + currentLanguage);
 
-    document.querySelectorAll(".category-card p")[0].textContent = t.design;
-    document.querySelectorAll(".category-card p")[1].textContent = t.gifts;
+        if (translation) {
+            element.innerHTML = translation;
+        }
+    });
 
-    document.querySelector(".language").textContent =
+    document.getElementById("languageBtn").textContent =
         currentLanguage === "ua" ? "UA / EN" : "EN / UA";
 
-    document.documentElement.lang = currentLanguage;
+    updateCart();
 }
 
-function showCategory(category) {
-    if (category === "design") {
-        alert(
-            currentLanguage === "ua"
-            ? "🎨 DESIGN\n\nНезабаром тут з'являться наші дизайни!"
-            : "🎨 DESIGN\n\nOur designs will appear here soon!"
-        );
-    }
+document.getElementById("languageBtn").addEventListener("click", switchLanguage);
 
-    if (category === "gifts") {
-        alert(
-            currentLanguage === "ua"
-            ? "🎁 DIGITAL GIFTS\n\nНезабаром тут з'являться цифрові подарунки!"
-            : "🎁 DIGITAL GIFTS\n\nDigital gifts will appear here soon!"
-        );
+document.getElementById("cartModal").addEventListener("click", function(event) {
+    if (event.target === this) {
+        closeCart();
     }
-}
+});
 
-console.log("💜 PESTUU SHOP successfully loaded!");
+updateCart();
