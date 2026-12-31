@@ -1,1 +1,104 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090711">
+    <title>PESTUU SHOP</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
 
+    <header class="header">
+        <div class="logo">
+            <span class="logo-icon">P</span>
+            <span>PESTUU <b>SHOP</b></span>
+        </div>
+        <button class="language" onclick="toggleLanguage()">UA / EN</button>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="badge">✦ DIGITAL STORE</div>
+
+            <h1>
+                Твій стиль.<br>
+                Твоя <span>унікальність.</span>
+            </h1>
+
+            <p>
+                Дизайн та цифрові подарунки,
+                створені спеціально для тебе.
+            </p>
+
+            <a href="#catalog" class="main-button">
+                Відкрити магазин →
+            </a>
+
+            <div class="hero-decoration">P</div>
+        </section>
+
+        <section class="catalog" id="catalog">
+            <div class="section-heading">
+                <span>НАШ АСОРТИМЕНТ</span>
+                <h2>Обирай своє ✨</h2>
+            </div>
+
+            <div class="category-grid">
+
+                <div class="category-card" onclick="showCategory('design')">
+                    <div class="category-icon">🎨</div>
+                    <h3>DESIGN</h3>
+                    <p>Аватарки, логотипи, банери та індивідуальний дизайн.</p>
+                    <span class="card-link">Переглянути →</span>
+                </div>
+
+                <div class="category-card" onclick="showCategory('gifts')">
+                    <div class="category-icon">🎁</div>
+                    <h3>DIGITAL GIFTS</h3>
+                    <p>Листівки, постери, заставки та особливі подарунки.</p>
+                    <span class="card-link">Переглянути →</span>
+                </div>
+
+            </div>
+        </section>
+
+        <section class="advantages">
+            <h2>Чому PESTUU SHOP?</h2>
+
+            <div class="advantage">
+                <span>💎</span>
+                <p>Унікальний цифровий стиль</p>
+            </div>
+
+            <div class="advantage">
+                <span>⚡</span>
+                <p>Зручне оформлення замовлень</p>
+            </div>
+
+            <div class="advantage">
+                <span>💜</span>
+                <p>Індивідуальний підхід</p>
+            </div>
+        </section>
+
+        <section class="support">
+            <h2>Є питання?</h2>
+            <p>Ми допоможемо тобі з вибором.</p>
+            <a href="https://t.me/pestuu_bot" class="support-button">
+                Написати нам
+            </a>
+        </section>
+    </main>
+
+    <footer>
+        <div class="logo">
+            <span class="logo-icon">P</span>
+            PESTUU SHOP
+        </div>
+        <p>© 2026 PESTUU SHOP. All rights reserved.</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
