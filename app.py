@@ -173,7 +173,126 @@ def require_admin(authorization):
         raise HTTPException(status_code=401, detail="Сесія завершилася")
 
 
+def init_cards_table():
+    with get_db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS payment_cards (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                bank TEXT NOT NULL,
+                card_number TEXT NOT NULL,
+                recipient TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 0
+            )
+        """)
 
+
+init_cards_table()
+
+
+@app.get("/admin/cards")
+def get_cards(authorization: str = Header(None)):
+    require_admin(authorization)
+
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM payment_cards ORDER BY id DESC"
+        ).fetchall()
+
+    return {"cards": [dict(row) for row in rows]}
+
+
+@app.post("/admin/cards")
+def add_card(data: dict, authorization: str = Header(None)):
+    require_admin(authorization)
+
+    bank = str(data.get("bank", "")).strip()
+    number = "".join(
+        c for c in str(data.get("card_number", "")) if c.isdigit()
+    )
+    recipient = str(data.get("recipient", "")).strip()
+    active = bool(data.get("active", False))
+
+    if not bank or not recipient or not 12 <= len(number) <= 19:
+        raise HTTPException(
+            status_code=400,
+            detail="Перевірте реквізити картки"
+        )
+
+    with get_db() as conn:
+        if active:
+            conn.execute("UPDATE payment_cards SET active = 0")
+
+        cursor = conn.execute(
+            """INSERT INTO payment_cards
+            (bank, card_number, recipient, active)
+            VALUES (?, ?, ?, ?)""",
+            (bank, number, recipient, int(active))
+        )
+
+    return {"success": True, "id": cursor.lastrowid}
+
+
+@app.patch("/admin/cards/{card_id}")
+def edit_card(
+    card_id: int,
+    data: dict,
+    authorization: str = Header(None)
+):
+    require_admin(authorization)
+
+    with get_db() as conn:
+        card = conn.execute(
+            "SELECT * FROM payment_cards WHERE id = ?",
+            (card_id,)
+        ).fetchone()
+
+        if not card:
+            raise HTTPException(status_code=404, detail="Картку не знайдено")
+
+        bank = str(data.get("bank", card["bank"])).strip()
+        number = "".join(
+            c for c in str(data.get("card_number", card["card_number"]))
+            if c.isdigit()
+        )
+        recipient = str(data.get("recipient", card["recipient"])).strip()
+        active = bool(data.get("active", bool(card["active"])))
+
+        if not bank or not recipient or not 12 <= len(number) <= 19:
+            raise HTTPException(
+                status_code=400,
+                detail="Перевірте реквізити картки"
+            )
+
+        if active:
+            conn.execute("UPDATE payment_cards SET active = 0")
+
+        conn.execute(
+            """UPDATE payment_cards
+            SET bank = ?, card_number = ?, recipient = ?, active = ?
+            WHERE id = ?""",
+            (bank, number, recipient, int(active), card_id)
+        )
+
+    return {"success": True}
+
+
+@app.delete("/admin/cards/{card_id}")
+def delete_card(
+    card_id: int,
+    authorization: str = Header(None)
+):
+    require_admin(authorization)
+
+    with get_db() as conn:
+        cursor = conn.execute(
+            "DELETE FROM payment_cards WHERE id = ?",
+            (card_id,)
+        )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Картку не знайдено")
+
+    return {"success": True}
 @app.get("/")
 def home():
     return {"status": "PESTUU SHOP server is running"}
