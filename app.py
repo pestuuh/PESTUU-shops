@@ -19,7 +19,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["https://pestuuh.github.io"],
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
 
@@ -68,9 +68,26 @@ def init_db():
                 items TEXT NOT NULL,
                 total INTEGER NOT NULL,
                 status TEXT NOT NULL,
-                created_at INTEGER NOT NULL
+                created_at INTEGER NOT NULL,
+                telegram_user_id TEXT,
+                payment_notified_at INTEGER
             )
         """)
+
+        columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(orders)").fetchall()
+        }
+
+        if "telegram_user_id" not in columns:
+            conn.execute(
+                "ALTER TABLE orders ADD COLUMN telegram_user_id TEXT"
+            )
+
+        if "payment_notified_at" not in columns:
+            conn.execute(
+                "ALTER TABLE orders ADD COLUMN payment_notified_at INTEGER"
+            )
 
 
 init_db()
@@ -87,6 +104,11 @@ class Order(BaseModel):
 
 class StatusUpdate(BaseModel):
     status: str
+
+
+class PaymentNotice(BaseModel):
+    order_id: int
+    init_data: str
 
 
 def verify_telegram_data(init_data):
@@ -247,7 +269,10 @@ def edit_card(
         ).fetchone()
 
         if not card:
-            raise HTTPException(status_code=404, detail="Картку не знайдено")
+            raise HTTPException(
+                status_code=404,
+                detail="Картку не знайдено"
+            )
 
         bank = str(data.get("bank", card["bank"])).strip()
         number = "".join(
@@ -290,9 +315,14 @@ def delete_card(
         )
 
         if cursor.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Картку не знайдено")
+            raise HTTPException(
+                status_code=404,
+                detail="Картку не знайдено"
+            )
 
     return {"success": True}
+
+
 @app.get("/")
 def home():
     return {"status": "PESTUU SHOP server is running"}
@@ -315,7 +345,10 @@ def create_order(order: Order):
         )
 
     if not order.items or len(order.items) > 20:
-        raise HTTPException(status_code=400, detail="Invalid order")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid order"
+        )
 
     items = []
     total = 0
@@ -324,7 +357,10 @@ def create_order(order: Order):
         product = PRODUCTS.get(item.product_id)
 
         if product is None:
-            raise HTTPException(status_code=400, detail="Unknown product")
+            raise HTTPException(
+                status_code=400,
+                detail="Unknown product"
+            )
 
         name, price = product
         items.append({"name": name, "price": price})
@@ -336,15 +372,17 @@ def create_order(order: Order):
     with get_db() as conn:
         cursor = conn.execute(
             """INSERT INTO orders
-            (customer_name, username, items, total, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)""",
+            (customer_name, username, items, total, status, created_at,
+             telegram_user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
                 customer_name,
                 username,
                 json.dumps(items, ensure_ascii=False),
                 total,
                 "Очікує оплати",
-                int(time.time())
+                int(time.time()),
+                str(user.get("id", ""))
             )
         )
         order_id = cursor.lastrowid
@@ -376,6 +414,91 @@ def create_order(order: Order):
         "success": True,
         "message": "Order saved successfully",
         "order_id": order_id
+    }
+
+
+@app.post("/payment-notified")
+def payment_notified(data: PaymentNotice):
+    if not BOT_TOKEN or not ADMIN_CHAT_ID:
+        raise HTTPException(
+            status_code=500,
+            detail="Server configuration is incomplete"
+        )
+
+    user = verify_telegram_data(data.init_data)
+
+    if user is None or not user.get("id"):
+        raise HTTPException(
+            status_code=403,
+            detail="Telegram verification failed"
+        )
+
+    with get_db() as conn:
+        order = conn.execute(
+            "SELECT * FROM orders WHERE id = ?",
+            (data.order_id,)
+        ).fetchone()
+
+        if not order:
+            raise HTTPException(
+                status_code=404,
+                detail="Замовлення не знайдено"
+            )
+
+        if str(order["telegram_user_id"] or "") != str(user["id"]):
+            raise HTTPException(
+                status_code=403,
+                detail="Це замовлення належить іншому користувачу"
+            )
+
+        if order["payment_notified_at"]:
+            return {
+                "success": True,
+                "already_notified": True,
+                "message": "Адміністратора вже повідомлено"
+            }
+
+        customer_name = order["customer_name"] or "Покупець"
+        username = order["username"] or ""
+        total = order["total"]
+
+    message = (
+        f"💳 ПОКУПЕЦЬ ПОВІДОМИВ ПРО ОПЛАТУ\n\n"
+        f"Замовлення №{data.order_id}\n"
+        f"Покупець: {customer_name}\n"
+        f"Telegram: @{username or 'немає'}\n"
+        f"Сума: {total} грн\n\n"
+        f"Перевірте надходження коштів вручну. "
+        f"Статус замовлення не змінено."
+    )
+
+    try:
+        response = requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+            json={"chat_id": ADMIN_CHAT_ID, "text": message},
+            timeout=15
+        )
+        response.raise_for_status()
+
+        result = response.json()
+        if not result.get("ok"):
+            raise RuntimeError("Telegram не підтвердив надсилання")
+
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="Не вдалося надіслати повідомлення адміністратору"
+        )
+
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE orders SET payment_notified_at = ? WHERE id = ?",
+            (int(time.time()), data.order_id)
+        )
+
+    return {
+        "success": True,
+        "message": "Адміністратора повідомлено"
     }
 
 
@@ -449,7 +572,9 @@ def update_order_status(
                 detail="Замовлення не знайдено"
             )
 
-    return {"success": True, "status": data.status} 
+    return {"success": True, "status": data.status}
+
+
 @app.get("/payment-card")
 def get_active_payment_card():
     with get_db() as conn:
