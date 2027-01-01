@@ -1,4 +1,4 @@
-const API_URL = "https://pestuu-shop-api.onrender.com";
+const API_URL = "const API_URL = "https://pestuu-shops-production.up.railway.app";";
 
 const products = [
     { name: "Аватарка Premium", price: 99 },
