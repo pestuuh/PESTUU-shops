@@ -2,10 +2,13 @@ import os
 import time
 import hmac
 import hashlib
-import requests
-
+import json
+import sqlite3
+import secrets
 from urllib.parse import parse_qsl
-from fastapi import FastAPI, HTTPException
+
+import requests
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -14,16 +17,18 @@ app = FastAPI(title="PESTUU SHOP API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "https://pestuuh.github.io"
-    ],
+    allow_origins=["https://pestuuh.github.io"],
     allow_credentials=False,
-    allow_methods=["POST", "GET"],
-    allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
+SESSION_SECRET = os.getenv("SESSION_SECRET")
+
+DATABASE_PATH = os.getenv("DATABASE_PATH", "orders.db")
 
 PRODUCTS = {
     0: ("Аватарка Premium", 99),
@@ -33,6 +38,42 @@ PRODUCTS = {
     4: ("Ексклюзивний постер", 129),
     5: ("Персональна заставка", 99),
 }
+
+STATUSES = [
+    "Очікує оплати",
+    "Оплачено",
+    "У роботі",
+    "Виконано",
+    "Скасовано",
+]
+
+
+def get_db():
+    folder = os.path.dirname(DATABASE_PATH)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+
+    conn = sqlite3.connect(DATABASE_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    with get_db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS orders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_name TEXT,
+                username TEXT,
+                items TEXT NOT NULL,
+                total INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+        """)
+
+
+init_db()
 
 
 class OrderItem(BaseModel):
@@ -44,25 +85,27 @@ class Order(BaseModel):
     init_data: str
 
 
-def verify_telegram_data(init_data: str) -> bool:
+class StatusUpdate(BaseModel):
+    status: str
+
+
+def verify_telegram_data(init_data):
     if not BOT_TOKEN or not init_data:
-        return False
+        return None
 
     try:
         data = dict(parse_qsl(init_data, keep_blank_values=True))
         received_hash = data.pop("hash", None)
 
         if not received_hash:
-            return False
+            return None
 
         auth_date = int(data.get("auth_date", "0"))
-
         if time.time() - auth_date > 86400:
-            return False
+            return None
 
-        data_check_string = "\n".join(
-            f"{key}={value}"
-            for key, value in sorted(data.items())
+        check_string = "\n".join(
+            f"{key}={value}" for key, value in sorted(data.items())
         )
 
         secret_key = hmac.new(
@@ -73,14 +116,62 @@ def verify_telegram_data(init_data: str) -> bool:
 
         calculated_hash = hmac.new(
             secret_key,
-            data_check_string.encode(),
+            check_string.encode(),
             hashlib.sha256
         ).hexdigest()
 
-        return hmac.compare_digest(calculated_hash, received_hash)
+        if not hmac.compare_digest(calculated_hash, received_hash):
+            return None
+
+        user = json.loads(data.get("user", "{}"))
+        return user
+
+    except Exception:
+        return None
+
+
+def make_token():
+    expires = str(int(time.time()) + 86400)
+    signature = hmac.new(
+        SESSION_SECRET.encode(),
+        expires.encode(),
+        hashlib.sha256
+    ).hexdigest()
+
+    return expires + "." + signature
+
+
+def verify_token(token):
+    if not SESSION_SECRET or not token:
+        return False
+
+    try:
+        expires, signature = token.split(".", 1)
+
+        if int(expires) < int(time.time()):
+            return False
+
+        expected = hmac.new(
+            SESSION_SECRET.encode(),
+            expires.encode(),
+            hashlib.sha256
+        ).hexdigest()
+
+        return hmac.compare_digest(signature, expected)
 
     except Exception:
         return False
+
+
+def require_admin(authorization):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Потрібен вхід")
+
+    token = authorization[7:]
+
+    if not verify_token(token):
+        raise HTTPException(status_code=401, detail="Сесія завершилася")
+
 
 
 @app.get("/")
@@ -96,62 +187,147 @@ def create_order(order: Order):
             detail="Server configuration is incomplete"
         )
 
-    if not verify_telegram_data(order.init_data):
+    user = verify_telegram_data(order.init_data)
+
+    if user is None:
         raise HTTPException(
             status_code=403,
             detail="Telegram verification failed"
         )
 
     if not order.items or len(order.items) > 20:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid order"
-        )
+        raise HTTPException(status_code=400, detail="Invalid order")
 
+    items = []
     total = 0
-    lines = []
 
     for item in order.items:
         product = PRODUCTS.get(item.product_id)
 
         if product is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Unknown product"
-            )
+            raise HTTPException(status_code=400, detail="Unknown product")
 
         name, price = product
+        items.append({"name": name, "price": price})
         total += price
-        lines.append(f"• {name} — {price} грн")
+
+    customer_name = user.get("first_name", "Покупець")
+    username = user.get("username", "")
+
+    with get_db() as conn:
+        cursor = conn.execute(
+            """INSERT INTO orders
+            (customer_name, username, items, total, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)""",
+            (
+                customer_name,
+                username,
+                json.dumps(items, ensure_ascii=False),
+                total,
+                "Очікує оплати",
+                int(time.time())
+            )
+        )
+        order_id = cursor.lastrowid
+
+    lines = "\n".join(
+        f"• {item['name']} — {item['price']} грн"
+        for item in items
+    )
 
     message = (
-        "💜 НОВЕ ЗАМОВЛЕННЯ PESTUU SHOP\n\n"
-        + "\n".join(lines)
-        + f"\n\n💰 Разом: {total} грн"
+        f"💜 НОВЕ ЗАМОВЛЕННЯ №{order_id}\n\n"
+        f"👤 Покупець: {customer_name}\n"
+        f"Telegram: @{username or 'немає'}\n\n"
+        f"{lines}\n\n"
+        f"💰 Разом: {total} грн\n"
+        f"Статус: Очікує оплати"
     )
 
     try:
-        response = requests.post(
+        requests.post(
             f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-            json={
-                "chat_id": ADMIN_CHAT_ID,
-                "text": message
-            },
+            json={"chat_id": ADMIN_CHAT_ID, "text": message},
             timeout=15
         )
-
-        response.raise_for_status()
-
-        if not response.json().get("ok"):
-            raise Exception("Telegram rejected the message")
-
     except Exception:
-        raise HTTPException(
-            status_code=502,
-            detail="Could not send order to Telegram"
-        )
+        pass
 
     return {
         "success": True,
-        "message": "Order sent successfully"
+        "message": "Order saved successfully",
+        "order_id": order_id
     }
+
+
+@app.post("/admin/login")
+def admin_login(data: dict):
+    if not ADMIN_PASSWORD or not SESSION_SECRET:
+        raise HTTPException(
+            status_code=500,
+            detail="Admin configuration is incomplete"
+        )
+
+    password = str(data.get("password", ""))
+
+    if not secrets.compare_digest(password, ADMIN_PASSWORD):
+        raise HTTPException(
+            status_code=401,
+            detail="Неправильний пароль"
+        )
+
+    return {"success": True, "token": make_token()}
+
+
+@app.get("/admin/orders")
+def admin_orders(authorization: str = Header(None)):
+    require_admin(authorization)
+
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM orders ORDER BY id DESC"
+        ).fetchall()
+
+    orders = []
+
+    for row in rows:
+        orders.append({
+            "id": row["id"],
+            "customer_name": row["customer_name"],
+            "username": row["username"],
+            "items": json.loads(row["items"]),
+            "total": row["total"],
+            "status": row["status"],
+            "created_at": row["created_at"],
+        })
+
+    return {"orders": orders}
+
+
+@app.patch("/admin/orders/{order_id}")
+def update_order_status(
+    order_id: int,
+    data: StatusUpdate,
+    authorization: str = Header(None)
+):
+    require_admin(authorization)
+
+    if data.status not in STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail="Невідомий статус"
+        )
+
+    with get_db() as conn:
+        cursor = conn.execute(
+            "UPDATE orders SET status = ? WHERE id = ?",
+            (data.status, order_id)
+        )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Замовлення не знайдено"
+            )
+
+    return {"success": True, "status": data.status} 
