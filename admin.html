@@ -1,1 +1,43 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PESTUU SHOP | Адмінпанель</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
 
+    <div class="container">
+        <header>
+            <h1>PESTUU SHOP</h1>
+            <p>Панель керування замовленнями</p>
+        </header>
+
+        <section id="login-section">
+            <h2>Вхід адміністратора</h2>
+            <input
+                type="password"
+                id="password"
+                placeholder="Введіть пароль адміністратора"
+            >
+            <button id="login-btn">Увійти</button>
+            <p id="login-error"></p>
+        </section>
+
+        <section id="orders-section" hidden>
+            <div class="toolbar">
+                <h2>Замовлення</h2>
+                <button id="refresh-btn">Оновити</button>
+                <button id="logout-btn">Вийти</button>
+            </div>
+
+            <div id="orders-list">
+                Завантаження замовлень...
+            </div>
+        </section>
+    </div>
+
+    <script src="admin.js"></script>
+</body>
+</html>
