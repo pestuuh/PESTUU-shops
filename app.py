@@ -450,3 +450,22 @@ def update_order_status(
             )
 
     return {"success": True, "status": data.status} 
+@app.get("/payment-card")
+def get_active_payment_card():
+    with get_db() as conn:
+        card = conn.execute(
+            """
+            SELECT bank, card_number, recipient
+            FROM payment_cards
+            WHERE active = 1
+            LIMIT 1
+            """
+        ).fetchone()
+
+    if not card:
+        raise HTTPException(
+            status_code=404,
+            detail="Картка для оплати поки не налаштована"
+        )
+
+    return {"card": dict(card)}
