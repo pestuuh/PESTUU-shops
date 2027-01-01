@@ -1,3 +1,196 @@
+// ===== КЕРУВАННЯ КАРТКАМИ =====
+
+function setupCardsPanel() {
+    if (document.getElementById("cards-section")) return;
+
+    const section = document.createElement("section");
+    section.id = "cards-section";
+    section.innerHTML = `
+        <h2>💳 КАРТКИ</h2>
+        <p>Керування реквізитами для оплати</p>
+
+        <input id="card-bank" placeholder="Банк (наприклад Monobank)">
+        <input id="card-number" placeholder="Номер картки" inputmode="numeric">
+        <input id="card-recipient" placeholder="Ім'я отримувача">
+
+        <label>
+            <input type="checkbox" id="card-active" style="width:auto">
+            Зробити активною
+        </label>
+
+        <button id="add-card-btn">Додати картку</button>
+        <div id="cards-list">Завантаження карток...</div>
+    `;
+
+    ordersSection.insertBefore(section, ordersList);
+
+    document.getElementById("add-card-btn").onclick = addPaymentCard;
+
+    loadPaymentCards();
+}
+
+async function loadPaymentCards() {
+    const list = document.getElementById("cards-list");
+    if (!list) return;
+
+    list.textContent = "Завантаження...";
+
+    try {
+        const response = await fetch(`${API_URL}/admin/cards`, {
+            headers: {"Authorization": `Bearer ${token}`}
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Помилка");
+
+        list.innerHTML = "";
+
+        if (!data.cards.length) {
+            list.textContent = "Карток поки немає.";
+            return;
+        }
+
+        data.cards.forEach(card => {
+            const box = document.createElement("div");
+            box.className = "order-card";
+
+            const title = document.createElement("h3");
+            title.textContent = `${card.bank} ${card.active ? "🟢 Активна" : ""}`;
+
+            const number = document.createElement("p");
+            number.textContent = `Картка: ${card.card_number}`;
+
+            const recipient = document.createElement("p");
+            recipient.textContent = `Отримувач: ${card.recipient}`;
+
+            const activate = document.createElement("button");
+            activate.textContent = "Зробити активною";
+            activate.onclick = () => updatePaymentCard(card.id, {active: true});
+
+            const edit = document.createElement("button");
+            edit.textContent = "Редагувати";
+            edit.style.marginLeft = "8px";
+            edit.onclick = () => editPaymentCard(card);
+
+            const remove = document.createElement("button");
+            remove.textContent = "Видалити";
+            remove.style.marginLeft = "8px";
+            remove.onclick = () => {
+                if (confirm("Видалити цю картку?")) {
+                    deletePaymentCard(card.id);
+                }
+            };
+
+            box.append(title, number, recipient, activate, edit, remove);
+            list.appendChild(box);
+        });
+
+    } catch (error) {
+        list.textContent = error.message;
+    }
+}
+
+async function addPaymentCard() {
+    const bank = document.getElementById("card-bank").value.trim();
+    const card_number = document.getElementById("card-number").value.trim();
+    const recipient = document.getElementById("card-recipient").value.trim();
+    const active = document.getElementById("card-active").checked;
+
+    if (!bank || !card_number || !recipient) {
+        alert("Заповни всі поля.");
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/admin/cards`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify({bank, card_number, recipient, active})
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Помилка");
+
+        document.getElementById("card-bank").value = "";
+        document.getElementById("card-number").value = "";
+        document.getElementById("card-recipient").value = "";
+        document.getElementById("card-active").checked = false;
+
+        alert("Картку додано!");
+        loadPaymentCards();
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+async function updatePaymentCard(id, changes) {
+    try {
+        const response = await fetch(`${API_URL}/admin/cards/${id}`, {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify(changes)
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Помилка");
+
+        alert("Картку оновлено!");
+        loadPaymentCards();
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+function editPaymentCard(card) {
+    const bank = prompt("Назва банку:", card.bank);
+    if (bank === null) return;
+
+    const card_number = prompt("Номер картки:", card.card_number);
+    if (card_number === null) return;
+
+    const recipient = prompt("Ім'я отримувача:", card.recipient);
+    if (recipient === null) return;
+
+    updatePaymentCard(card.id, {
+        bank,
+        card_number,
+        recipient,
+        active: Boolean(card.active)
+    });
+}
+
+async function deletePaymentCard(id) {
+    try {
+        const response = await fetch(`${API_URL}/admin/cards/${id}`, {
+            method: "DELETE",
+            headers: {"Authorization": `Bearer ${token}`}
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Помилка");
+
+        alert("Картку видалено!");
+        loadPaymentCards();
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+const originalShowAdmin = showAdmin;
+
+showAdmin = function() {
+    originalShowAdmin();
+    setupCardsPanel();
+};
 const API_URL = "https://pestuu-shops-production.up.railway.app";
 
 let token = localStorage.getItem("pestuu_admin_token");
